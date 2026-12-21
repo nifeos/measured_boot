@@ -1,8 +1,10 @@
 //! Measured boot: the measurement manifest, the boot verdict and the loader's digest words.
 //!
-//! A boot loader measures the programs it will hand to a kernel, and the kernel checks those
-//! measurements before it enters any of them. [`Measurement`] is one line of the trust root: the
-//! name of a program and the SHA-256 its bytes must hash to. [`verify`], [`verify_digest`] and
+//! A build measures the programs it packs into a boot archive and records their digests beside the
+//! archive. A loader carries two of those digests down the command line, and the kernel hashes the
+//! bytes it is about to enter itself and compares the result with the loader's word and with the
+//! trust root compiled into it. [`Measurement`] is one line of the trust root: the name of a
+//! program and the SHA-256 its bytes must hash to. [`verify`], [`verify_digest`] and
 //! [`verify_in_manifest`] answer whether given bytes are the ones the trust root names, and
 //! [`verdict`] adds the ELF (Executable and Linkable Format) parse to produce the single decision
 //! a loader makes before it jumps.

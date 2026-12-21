@@ -5,12 +5,13 @@
 [![license](https://img.shields.io/badge/license-MIT%20OR%20Apache--2.0-blue.svg)](https://github.com/nifeos/measured_boot#license)
 [![minimum Rust version](https://img.shields.io/badge/rust-1.88%2B-blue.svg)](https://github.com/nifeos/measured_boot/blob/main/Cargo.toml)
 
-Measured boot turns a boot-time hash into a decision. A loader hashes the programs it will hand to
-a kernel, and the kernel compares each hash with a table it trusts before it enters any of them.
-This crate holds the table's format, the comparison, and the wire form of the two digests a loader
-passes down the command line. It is `no_std`, and it has two dependencies: `sha256_digest` for the
-hash and the digest text, and `static_elf` for the parse that tells a loadable program from a
-damaged one.
+Measured boot turns a boot-time hash into a decision. A build measures the programs it packs into
+a boot archive and records their digests beside it. A loader carries two of those digests down the
+command line, and the kernel hashes the bytes it is about to enter itself and compares the result
+with the loader's word and with the table compiled into it. This crate holds the table's format,
+the comparison, and the wire form of the two digests a loader passes down. It is `no_std`, and it
+has two dependencies: `sha256_digest` for the hash and the digest text, and `static_elf` for the
+parse that tells a loadable program from a damaged one.
 
 ## What it does
 
@@ -45,7 +46,7 @@ assert!(entries.next().is_none());
 use measured_boot::loader_digests::{self, LoaderDigests};
 use measured_boot::sha256;
 
-// A loader writes the two digests into the command line it already writes.
+// A loader places the two recorded digests on the command line it already writes.
 let digests = LoaderDigests { progenitor: sha256(b"the program"), base: sha256(b"the table") };
 let mut out = [0u8; loader_digests::MAXIMUM_BYTES];
 let n = loader_digests::encode(&digests, &mut out);
