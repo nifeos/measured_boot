@@ -684,7 +684,7 @@ mod tests {
             Err(VerifyError::Mismatch)
         );
         assert_eq!(
-            verify_in_manifest(&text, "swish", console),
+            verify_in_manifest(&text, "service", console),
             Err(VerifyError::Unmeasured),
             "a name the table does not mention is a refusal"
         );
@@ -758,13 +758,13 @@ mod tests {
     #[test]
     fn substituted_bytes_are_refused_and_reported_as_unvouched() {
         let real = tiny_elf();
-        let table = table_for("swish", &real);
+        let table = table_for("service", &real);
 
         let mut tampered = real.clone();
         let last = tampered.len() - 1;
         tampered[last] ^= 0xff;
 
-        let v = verdict(&table, "swish", Some(&tampered));
+        let v = verdict(&table, "service", Some(&tampered));
         assert!(
             v.unvouched,
             "a substituted program must be reported unvouched"
@@ -780,7 +780,7 @@ mod tests {
         assert!(v.unvouched);
         assert!(v.elf.is_none());
 
-        let v = verdict("", "swish", Some(&real));
+        let v = verdict("", "service", Some(&real));
         assert!(v.unvouched, "an empty table vouches for nothing");
     }
 
@@ -790,9 +790,9 @@ mod tests {
     #[test]
     fn an_absent_program_is_not_an_unvouched_one() {
         let real = tiny_elf();
-        let table = table_for("swish", &real);
+        let table = table_for("service", &real);
 
-        let v = verdict(&table, "swish", None);
+        let v = verdict(&table, "service", None);
         assert!(
             !v.unvouched,
             "an entry the archive does not have was not substituted, and must not be announced as if it were"
@@ -812,15 +812,15 @@ mod tests {
     #[test]
     fn a_vouched_program_parses_and_vouched_junk_is_not_called_unvouched() {
         let real = tiny_elf();
-        let table = table_for("swish", &real);
+        let table = table_for("service", &real);
 
-        let v = verdict(&table, "swish", Some(&real));
+        let v = verdict(&table, "service", Some(&real));
         assert!(!v.unvouched);
         assert!(v.elf.is_some(), "vouched, well-formed bytes must load");
 
         let junk = b"not an elf at all";
-        let table = table_for("swish", junk);
-        let v = verdict(&table, "swish", Some(junk));
+        let table = table_for("service", junk);
+        let v = verdict(&table, "service", Some(junk));
         assert!(
             !v.unvouched,
             "vouched-for junk is a build defect, not a substitution"
