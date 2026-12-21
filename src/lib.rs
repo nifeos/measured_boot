@@ -507,6 +507,15 @@ pub mod loader_digests {
             assert_eq!(parse(&format!("{base} {progenitor}")), Ok(d));
         }
 
+        /// The two keys are wire bytes that a loader and a kernel built apart must agree on, so the
+        /// literals below are the test: a value derived from the constants would let a typo in a
+        /// constant pass the whole suite.
+        #[test]
+        fn the_two_keys_are_the_wire_bytes() {
+            assert_eq!(PROGENITOR_KEY, "nife.progenitor="); // wire literal
+            assert_eq!(BASE_KEY, "nife.base="); // wire literal
+        }
+
         /// The words carry the key and then the digest text, and nothing else.
         #[test]
         fn the_words_are_keyed_digest_text() {
