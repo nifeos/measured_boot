@@ -1,13 +1,18 @@
 The two digests a boot loader hands the kernel, as two words on the command line. The first,
 [`PROGENITOR_KEY`], names the boot program's SHA-256; the second, [`BASE_KEY`], names the SHA-256
-of the archive's [`crate::PROGRAM_MEASUREMENTS`] table. The kernel checks the program it enters
-against the first and the table against the second, so a boot that passes both runs the bytes the
-loader measured.
+of the archive's [`crate::PROGRAM_MEASUREMENTS`] table.
 
-A loader writes the two words beside the other words it already writes, in either order, and a
-reader takes them apart by key, never by position. Every writer calls [`encode`] and every reader
-calls [`parse`], so the two sides share one grammar. Each word carries a digest in the
-`sha256:<64 hexadecimal characters>` form of [`crate::digest_text`], under a key held in
+The build records both digests when it packs the archive, in a file beside it, and a loader copies
+them rather than computing them. The kernel hashes the program's bytes itself and compares that
+hash with the loader's first word and with the trust root compiled into it; it holds the table to
+the second word the same way. A loader must not compute either digest from the archive it is about
+to hand over: a substituted archive would then match its own digests, and the two words would vouch
+for nothing.
+
+A loader places the two words on the command line beside the other words it already writes, in
+either order, and a reader takes them apart by key, never by position. Every writer calls [`encode`]
+and every reader calls [`parse`], so the two sides share one grammar. Each word carries a digest in
+the `sha256:<64 hexadecimal characters>` form of [`crate::digest_text`], under a key held in
 [`PROGENITOR_KEY`] or [`BASE_KEY`].
 
 `parse` refuses three kinds of line, and each refusal names the word it is about:

@@ -1,8 +1,10 @@
 //! Measured boot: the measurement manifest, the boot verdict and the loader's digest words.
 //!
-//! A boot loader measures the programs it will hand to a kernel, and the kernel checks those
-//! measurements before it enters any of them. [`Measurement`] is one line of the trust root: the
-//! name of a program and the SHA-256 its bytes must hash to. [`verify`], [`verify_digest`] and
+//! A build measures the programs it packs into a boot archive and records their digests beside the
+//! archive. A loader carries two of those digests down the command line, and the kernel hashes the
+//! bytes it is about to enter itself and compares the result with the loader's word and with the
+//! trust root compiled into it. [`Measurement`] is one line of the trust root: the name of a
+//! program and the SHA-256 its bytes must hash to. [`verify`], [`verify_digest`] and
 //! [`verify_in_manifest`] answer whether given bytes are the ones the trust root names, and
 //! [`verdict`] adds the ELF (Executable and Linkable Format) parse to produce the single decision
 //! a loader makes before it jumps.
@@ -127,14 +129,12 @@ pub fn verify(root: &[Measurement], name: &str, bytes: &[u8]) -> Result<(), Veri
     verify_digest(root, name, &sha256(bytes))
 }
 
-/// The archive entry that carries a program's own measurement table. A program that measures the
-/// entries it loads is in the archive it measures, so its table is an archive entry the trust root
-/// names, vouched for as the program is.
+/// The archive entry that carries the measurement table the progenitor reads. The progenitor is
+/// in the archive it would measure, so its table is an archive entry the trust root names,
+/// vouched for as the progenitor is.
 ///
-/// The entry name is provisional and fits under the 32-byte limit a names this archive's entries.
-/// A string two programs agree on sits outside the source-tree naming check, so this paragraph is
-/// its whole record; it does not wear the `Name:` spelling, which one provenance block per file
-/// reserved for the crate's one block.
+/// The entry name is provisional, and it fits the archive's 32-byte limit on entry names. Two
+/// programs agree on this string, so this paragraph is its record.
 pub const PROGRAM_MEASUREMENTS: &str = "program_measurements";
 
 /// The archive entry the kernel enters as the boot program, whose digest a loader hands over in
@@ -507,6 +507,15 @@ pub mod loader_digests {
             assert_eq!(parse(&format!("{base} {progenitor}")), Ok(d));
         }
 
+        /// The two keys are wire bytes that a loader and a kernel built apart must agree on, so the
+        /// literals below are the test: a value derived from the constants would let a typo in a
+        /// constant pass the whole suite.
+        #[test]
+        fn the_two_keys_are_the_wire_bytes() {
+            assert_eq!(PROGENITOR_KEY, "nife.progenitor="); // wire literal
+            assert_eq!(BASE_KEY, "nife.base="); // wire literal
+        }
+
         /// The words carry the key and then the digest text, and nothing else.
         #[test]
         fn the_words_are_keyed_digest_text() {
@@ -675,7 +684,7 @@ mod tests {
             Err(VerifyError::Mismatch)
         );
         assert_eq!(
-            verify_in_manifest(&text, "swish", console),
+            verify_in_manifest(&text, "service", console),
             Err(VerifyError::Unmeasured),
             "a name the table does not mention is a refusal"
         );
@@ -698,11 +707,11 @@ mod tests {
 
     /// A minimal, genuinely parseable ELF64 for the machine these tests run on.
     ///
-    /// Hand-rolled rather than read from a test builder in another crate, which no other crate
-    /// exports. One `PT_LOAD` segment, readable and executable, with the entry point inside it,
-    /// which is the least `static_elf::Elf::parse` accepts. `static_elf::NATIVE_MACHINE` exists for
-    /// exactly this: a forged header has to write *some* machine number and the native one is what
-    /// gets past the machine check.
+    /// Hand-rolled because no dependency exports a builder for a minimal ELF. One `PT_LOAD`
+    /// segment, readable and executable, with the entry point inside it, which is the least
+    /// `static_elf::Elf::parse` accepts. `static_elf::NATIVE_MACHINE` exists for exactly this: a
+    /// forged header has to write *some* machine number and the native one is what gets past the
+    /// machine check.
     fn tiny_elf() -> Vec<u8> {
         const EHDR: usize = 64;
         const PHDR: usize = 56;
@@ -749,13 +758,13 @@ mod tests {
     #[test]
     fn substituted_bytes_are_refused_and_reported_as_unvouched() {
         let real = tiny_elf();
-        let table = table_for("swish", &real);
+        let table = table_for("service", &real);
 
         let mut tampered = real.clone();
         let last = tampered.len() - 1;
         tampered[last] ^= 0xff;
 
-        let v = verdict(&table, "swish", Some(&tampered));
+        let v = verdict(&table, "service", Some(&tampered));
         assert!(
             v.unvouched,
             "a substituted program must be reported unvouched"
@@ -771,7 +780,7 @@ mod tests {
         assert!(v.unvouched);
         assert!(v.elf.is_none());
 
-        let v = verdict("", "swish", Some(&real));
+        let v = verdict("", "service", Some(&real));
         assert!(v.unvouched, "an empty table vouches for nothing");
     }
 
@@ -781,9 +790,9 @@ mod tests {
     #[test]
     fn an_absent_program_is_not_an_unvouched_one() {
         let real = tiny_elf();
-        let table = table_for("swish", &real);
+        let table = table_for("service", &real);
 
-        let v = verdict(&table, "swish", None);
+        let v = verdict(&table, "service", None);
         assert!(
             !v.unvouched,
             "an entry the archive does not have was not substituted, and must not be announced as if it were"
@@ -803,15 +812,15 @@ mod tests {
     #[test]
     fn a_vouched_program_parses_and_vouched_junk_is_not_called_unvouched() {
         let real = tiny_elf();
-        let table = table_for("swish", &real);
+        let table = table_for("service", &real);
 
-        let v = verdict(&table, "swish", Some(&real));
+        let v = verdict(&table, "service", Some(&real));
         assert!(!v.unvouched);
         assert!(v.elf.is_some(), "vouched, well-formed bytes must load");
 
         let junk = b"not an elf at all";
-        let table = table_for("swish", junk);
-        let v = verdict(&table, "swish", Some(junk));
+        let table = table_for("service", junk);
+        let v = verdict(&table, "service", Some(junk));
         assert!(
             !v.unvouched,
             "vouched-for junk is a build defect, not a substitution"
