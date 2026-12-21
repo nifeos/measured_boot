@@ -1,0 +1,40 @@
+[package]
+name = "measured_boot"
+version = "0.1.0"
+edition = "2024"
+rust-version = "1.88"
+description = "The measurement manifest, boot verdict and loader digest words of measured boot"
+license = "MIT OR Apache-2.0"
+repository = "https://github.com/nifeos/measured_boot"
+readme = "README.md"
+keywords = ["no-std", "security", "boot", "sha256", "measurement"]
+categories = ["no-std", "embedded", "cryptography"]
+publish = false     # a library of the operating system project that owns it, which never publishes it
+
+[package.metadata.docs.rs]
+targets = ["aarch64-unknown-none-softfloat", "riscv64imac-unknown-none-elf", "x86_64-unknown-none"]
+
+[lints.rust]
+# `cfg(kani)` is set by the Kani model checker. This crate carries no harness, and the entry keeps
+# a future one from failing the ordinary clippy pass.
+unexpected_cfgs = { level = "warn", check-cfg = ['cfg(kani)'] }
+unsafe_op_in_unsafe_fn = "warn"
+missing_docs = "warn"
+
+[lints.clippy]
+undocumented_unsafe_blocks = "warn"
+cast_ptr_alignment = "warn"
+ptr_as_ptr = "warn"
+semicolon_if_nothing_returned = "warn"
+manual_let_else = "warn"
+doc_markdown = "warn"
+
+[dependencies]
+# The load-or-refuse decision lives in one place so a host test can reach all of it: `verdict`
+# answers whether a program may run, and the honest answer for a vouched program is the parsed
+# image rather than its bytes. `static_elf` has no dependencies of its own, compiles for the host,
+# and is already in every build that links this crate.
+static_elf = { version = "0.1.0-pre.2", git = "https://github.com/partsfoundry/static_elf", rev = "f71cf3405824b9a0a0942b8b34ca79a1c5f6a432" }
+# The hash and the digest-text codec live in `sha256_digest`; this crate carries the measurement
+# manifest and the boot-verdict decision and re-exports the moved names for its callers.
+sha256_digest = { version = "0.1.0", git = "https://github.com/partsfoundry/sha256_digest", rev = "95efbda68290138951840835a3cc15c2398d3d4b" }

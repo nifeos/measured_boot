@@ -1,0 +1,34 @@
+name: check
+on:
+  pull_request:
+    types: [opened, reopened, synchronize, ready_for_review]
+  # A merge queue builds each entry on the current main and asks the required checks to report on
+  # that commit, so the check jobs run again there. A workflow without this trigger starts no run
+  # for an entry, which then waits for checks that never arrive; `checks_requested` is the only
+  # activity type a merge group has.
+  merge_group:
+    types: [checks_requested]
+  # The push on main is what the release gate reads. A pull request's runs are recorded at the
+  # pull request's head SHA, never at the merge commit a release dispatches at, so without this
+  # trigger no release can pass the gate.
+  push:
+    branches: [main]
+  # For a push event GitHub lost: a dispatch on main runs the same jobs at the same commit, and the
+  # release gate accepts it there and on no other branch.
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  check:
+    permissions:
+      contents: read
+      security-events: write
+    uses: partsfoundry/crate-workflows/.github/workflows/check.yml@17ebcb54a2e5753b2d88722a54f73d792afe1f85 # v35
+    with:
+      # Bare-metal targets the crate builds for, space-separated; empty for a host-only crate.
+      targets: aarch64-unknown-none-softfloat riscv64imac-unknown-none-elf x86_64-unknown-none
+      # The soak publishes nothing, so the manifest carries publish = false on purpose.
+      allow-unpublished: true
+      # Features that cannot be combined, space-separated, left out of the all-features clippy pass.
+      # Empty lints with every feature, the strict default; list a feature only with the reason beside it.
+      exclude-features: ''

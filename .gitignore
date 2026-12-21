@@ -1,0 +1,16 @@
+# Build output and what a crate's local gates write. Nothing here is source.
+/target
+
+# A lane's notes and drafts, kept beside its worktree. Nothing here is source.
+/scratchpad/
+
+# cargo-mutants: the run's output, and the previous run's, which it renames on the next run.
+# Unanchored, so a workspace member's own directory is covered too.
+mutants.out
+mutants.out.old
+
+# cargo-fuzz: the build output, the libFuzzer corpus and the crashing inputs. The committed seeds
+# live in fuzz/seeds and stay tracked.
+fuzz/target
+fuzz/corpus
+fuzz/artifacts

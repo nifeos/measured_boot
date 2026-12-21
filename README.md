@@ -1,0 +1,105 @@
+# measured_boot
+
+[![check](https://github.com/nifeos/measured_boot/actions/workflows/ci.yml/badge.svg?branch=main)](https://github.com/nifeos/measured_boot/actions/workflows/ci.yml?query=branch%3Amain)
+[![proofs](https://github.com/nifeos/measured_boot/actions/workflows/proofs.yml/badge.svg?branch=main)](https://github.com/nifeos/measured_boot/actions/workflows/proofs.yml?query=branch%3Amain)
+[![license](https://img.shields.io/badge/license-MIT%20OR%20Apache--2.0-blue.svg)](https://github.com/nifeos/measured_boot#license)
+[![minimum Rust version](https://img.shields.io/badge/rust-1.88%2B-blue.svg)](https://github.com/nifeos/measured_boot/blob/main/Cargo.toml)
+
+Measured boot turns a boot-time hash into a decision. A loader hashes the programs it will hand to
+a kernel, and the kernel compares each hash with a table it trusts before it enters any of them.
+This crate holds the table's format, the comparison, and the wire form of the two digests a loader
+passes down the command line. It is `no_std`, and it has two dependencies: `sha256_digest` for the
+hash and the digest text, and `static_elf` for the parse that tells a loadable program from a
+damaged one.
+
+## What it does
+
+- A trust root: [`Measurement`] and the manifest text that [`manifest_entries`] reads. Each entry
+  names a program and the SHA-256 its bytes must hash to.
+- The comparison: [`verify`] hashes bytes and checks them against a compiled-in table,
+  [`verify_digest`] checks a digest the caller already has, and [`verify_in_manifest`] checks bytes
+  against a table read at boot.
+- The verdict: [`verdict`] combines the comparison with an ELF (Executable and Linkable Format)
+  parse, so a loader gets a loadable image, a refusal, or the absence of the entry.
+- The wire form: [`loader_digests`] encodes and parses the two digests a loader passes down.
+
+## EXAMPLES
+
+```rust
+use measured_boot::{Measurement, digest_text, manifest_entries, sha256, verify};
+
+// A trust root is a list of names and the digests their bytes must hash to.
+let root = [Measurement { name: "progenitor", digest: sha256(b"the program") }];
+assert!(verify(&root, "progenitor", b"the program").is_ok());
+assert!(verify(&root, "progenitor", b"a tampered program").is_err());
+
+// A manifest is the same table as text, one entry per line, and a `#` line is a comment.
+let digest = digest_text(&sha256(b"the program"));
+let text = std::format!("# a comment\nprogenitor {}\n", std::str::from_utf8(&digest).unwrap());
+let mut entries = manifest_entries(&text);
+assert_eq!(entries.next().unwrap().unwrap().0, "progenitor");
+assert!(entries.next().is_none());
+```
+
+```rust
+use measured_boot::loader_digests::{self, LoaderDigests};
+use measured_boot::sha256;
+
+// A loader writes the two digests into the command line it already writes.
+let digests = LoaderDigests { progenitor: sha256(b"the program"), base: sha256(b"the table") };
+let mut out = [0u8; loader_digests::MAXIMUM_BYTES];
+let n = loader_digests::encode(&digests, &mut out);
+let words = core::str::from_utf8(&out[..n]).unwrap();
+
+// A reader takes them apart by key, from anywhere on the line.
+let line = std::format!("boot-slot=1 {words} boot-medium=nvme");
+assert_eq!(loader_digests::parse(&line), Ok(digests));
+```
+
+## What is proven
+
+The host tests cover the accept and refuse paths of the comparison, the manifest parser, the
+loader words and the three error messages. A test builds a small ELF image by hand and checks that
+substituted bytes come back refused, an absent entry does not, and bytes the table vouches for
+that are not an ELF report neither refusal.
+
+Nothing here is machine-checked. No Kani harness, no falsification patch and no fuzz target exist,
+because the crate has no `unsafe`, its parsers are short, and the digest parser belongs to
+`sha256_digest`, which proves it. Read [src/loader_digests.md](src/loader_digests.md) for the
+design of the wire form.
+
+## Building and testing
+
+```sh
+cargo test
+rustup target add aarch64-unknown-none-softfloat riscv64imac-unknown-none-elf x86_64-unknown-none
+cargo build --lib --target aarch64-unknown-none-softfloat
+cargo build --lib --target riscv64imac-unknown-none-elf
+cargo build --lib --target x86_64-unknown-none
+```
+
+## BUGS
+
+- The crate has no proof harness and no falsification patch. It carries no arithmetic or pointer
+  work for Kani to check, and `sha256_digest` owns the hash and the digest text where the proofs
+  live.
+- The crate has no fuzz target. With no `unsafe` and two small parsers, a fuzzer reaches nothing
+  the host tests do not, and the strict digest parser is `sha256_digest`'s.
+- Two entry names stand provisional: `PROGENITOR` and `PROGRAM_MEASUREMENTS`. Their bytes are on
+  the wire, so a rename moves every writer and reader together.
+- `Refusal` keeps its name and its tuple variants. Both depart from the shared error convention;
+  the naming round owns the decision, and a later change to either breaks a caller that matches the
+  variants.
+
+## Minimum Rust version
+
+Rust 1.88. To check the floor with that toolchain installed:
+
+```sh
+cargo +1.88 build
+cargo +1.88 test
+```
+
+## License
+
+Licensed under either of MIT (LICENSE-MIT) or Apache-2.0 (LICENSE-APACHE), at your option.
