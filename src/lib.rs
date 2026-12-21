@@ -129,14 +129,12 @@ pub fn verify(root: &[Measurement], name: &str, bytes: &[u8]) -> Result<(), Veri
     verify_digest(root, name, &sha256(bytes))
 }
 
-/// The archive entry that carries a program's own measurement table. A program that measures the
-/// entries it loads is in the archive it measures, so its table is an archive entry the trust root
-/// names, vouched for as the program is.
+/// The archive entry that carries the measurement table the progenitor reads. The progenitor is
+/// in the archive it would measure, so its table is an archive entry the trust root names,
+/// vouched for as the progenitor is.
 ///
-/// The entry name is provisional and fits under the 32-byte limit a names this archive's entries.
-/// A string two programs agree on sits outside the source-tree naming check, so this paragraph is
-/// its whole record; it does not wear the `Name:` spelling, which one provenance block per file
-/// reserved for the crate's one block.
+/// The entry name is provisional, and it fits the archive's 32-byte limit on entry names. Two
+/// programs agree on this string, so this paragraph is its record.
 pub const PROGRAM_MEASUREMENTS: &str = "program_measurements";
 
 /// The archive entry the kernel enters as the boot program, whose digest a loader hands over in
@@ -709,11 +707,11 @@ mod tests {
 
     /// A minimal, genuinely parseable ELF64 for the machine these tests run on.
     ///
-    /// Hand-rolled rather than read from a test builder in another crate, which no other crate
-    /// exports. One `PT_LOAD` segment, readable and executable, with the entry point inside it,
-    /// which is the least `static_elf::Elf::parse` accepts. `static_elf::NATIVE_MACHINE` exists for
-    /// exactly this: a forged header has to write *some* machine number and the native one is what
-    /// gets past the machine check.
+    /// Hand-rolled because no dependency exports a builder for a minimal ELF. One `PT_LOAD`
+    /// segment, readable and executable, with the entry point inside it, which is the least
+    /// `static_elf::Elf::parse` accepts. `static_elf::NATIVE_MACHINE` exists for exactly this: a
+    /// forged header has to write *some* machine number and the native one is what gets past the
+    /// machine check.
     fn tiny_elf() -> Vec<u8> {
         const EHDR: usize = 64;
         const PHDR: usize = 56;
