@@ -723,6 +723,7 @@ mod tests {
         out[4] = 2; // ELFCLASS64
         out[5] = 1; // ELFDATA2LSB
         out[6] = 1; // EV_CURRENT
+        out[20..24].copy_from_slice(&1u32.to_le_bytes()); // e_version
         out[16..18].copy_from_slice(&2u16.to_le_bytes()); // ET_EXEC
         out[18..20].copy_from_slice(&static_elf::NATIVE_MACHINE.to_le_bytes());
         out[24..32].copy_from_slice(&entry.to_le_bytes());

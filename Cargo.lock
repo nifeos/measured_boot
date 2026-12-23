@@ -17,5 +17,5 @@ source = "git+https://github.com/partsfoundry/sha256_digest?rev=95efbda682901389
 
 [[package]]
 name = "static_elf"
-version = "0.1.0-pre.2"
-source = "git+https://github.com/partsfoundry/static_elf?rev=f71cf3405824b9a0a0942b8b34ca79a1c5f6a432#f71cf3405824b9a0a0942b8b34ca79a1c5f6a432"
+version = "0.1.0-pre.3"
+source = "git+https://github.com/partsfoundry/static_elf?rev=69dbcc69cf8e5e465adc2a325d807cc97f431dd9#69dbcc69cf8e5e465adc2a325d807cc97f431dd9"
