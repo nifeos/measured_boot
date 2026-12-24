@@ -17,5 +17,6 @@ source = "git+https://github.com/partsfoundry/sha256_digest?rev=95efbda682901389
 
 [[package]]
 name = "static_elf"
-version = "0.1.0-pre.3"
-source = "git+https://github.com/partsfoundry/static_elf?rev=69dbcc69cf8e5e465adc2a325d807cc97f431dd9#69dbcc69cf8e5e465adc2a325d807cc97f431dd9"
+version = "0.1.0"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "825ddef50111887aa74af3ab83b4a524ae2266fd4de426e6c1742a1a19b98ed9"
