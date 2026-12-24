@@ -20,8 +20,14 @@ What a run is:
    not against the stranger.
 4. Commit the agent's report unchanged as `docs/stranger-test-runs/YYYY-MM-DD.md`, record its date
    on the line below, and add a paragraph after that line that begins `Result of that run:`, states
-   the outcome in a sentence and links the report. Each finding becomes an issue, linked from that
-   paragraph. The report sits in its own folder because the prose gates read `docs/*.md`, and a
-   report kept unchanged is not written to pass them.
+   the outcome in a sentence and links the report. Each finding becomes an issue only when it
+   gives a wrong result, is a security matter or blocks other work, and otherwise goes on the
+   repository's cleanup issue, the one open issue titled `Cleanup: small findings` (open it if
+   there is none). Report a vulnerability privately, as `SECURITY.md` says, never in a public
+   issue; when the report describes one, record the date now, and commit and link the report only
+   after the release that fixes it. Link each public issue from that paragraph. The report sits in
+   its own folder because the prose gates read `docs/*.md` only, and the standalone vocabulary and
+   spelling checks skip `docs/stranger-test-runs/`; a report kept unchanged is not written to pass
+   them.
 
 Last run: none
