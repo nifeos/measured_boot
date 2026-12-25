@@ -3,8 +3,8 @@
 //! A build measures the programs it packs into a boot archive, a file of named programs the loader
 //! places in memory, and records their digests beside it. Each named program is an archive entry.
 //! The kernel enters one entry as the boot program, called the progenitor, and the table that lists
-//! the SHA-256 of every other entry is the measurement table. A loader carries two digests down the
-//! command line as words (`key=value` tokens): the progenitor's, under the key
+//! the SHA-256 of every entry but itself is the measurement table. A loader carries two digests
+//! down the command line as words (`key=value` tokens): the progenitor's, under the key
 //! [`loader_digests::PROGENITOR_KEY`], and the measurement table's, under the key
 //! [`loader_digests::BASE_KEY`] (the base word). The part of both keys before the period names the
 //! operating system project that owns the crate.

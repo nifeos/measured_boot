@@ -1,8 +1,8 @@
 # Contributing
 
 Issues first: the bug report and feature request forms are the front door, and blank issues are
-off so a report lands in a shape somebody can act on. Changes go through pull requests against the default branch, `main`; the
-shared workflows are the gate, and a red job names its own fix.
+off so a report lands in a shape somebody can act on. Changes go through pull requests against the
+default branch, `main`; the shared workflows are the gate, and a red job names its own fix.
 
 ## Who contributes
 
