@@ -243,13 +243,27 @@ pub fn verify_in_manifest(text: &str, name: &str, bytes: &[u8]) -> Result<(), Ve
 
 /// What a loader found when it asked an archive for a program, after the table had its say.
 ///
-/// Nothing runs that the table will not vouch for, so `elf` is `None` whenever the entry is
-/// missing, refused or not an ELF. `unvouched` tells the absence (a build left it out) from the
-/// refusal (a security event the boot reports). `Default` is the absence, derived on purpose: it
-/// is fail-safe, and it lets a mutation test reach [`verdict`].
+/// A verdict has four cases, and `elf` and `unvouched` carry them as follows:
+///
+/// - loadable: the table vouched for the bytes and they are an ELF, so `elf` is `Some` and
+///   `unvouched` is `false`;
+/// - refused: the archive had the entry and the table would not vouch for it, so `elf` is `None`
+///   and `unvouched` is `true` (a security event the boot reports);
+/// - absent: the archive had no entry (`bytes` was `None`), so `elf` is `None` and `unvouched` is
+///   `false` (a build left it out);
+/// - vouched but not an ELF: the table vouched for the bytes and the ELF parse refused them, so
+///   `elf` is `None` and `unvouched` is `false` (a build defect). This case and the absent case
+///   hold the same two field values, and only the `bytes` argument the caller passed to [`verdict`]
+///   tells them apart.
+///
+/// `Default` is the absence, derived on purpose: it is fail-safe, and it lets a mutation test reach
+/// [`verdict`].
 #[derive(Default)]
 pub struct Verdict<'a> {
-    /// The parsed image, if and only if the table vouched for the bytes and they are an ELF.
+    /// The parsed image, if and only if the table vouched for the bytes and they are an ELF. The
+    /// type is `static_elf::Elf`, from the `static_elf` crate, which this crate depends on but does
+    /// not re-export: a caller that names the type adds `static_elf` to its own manifest at the
+    /// version this crate requires.
     pub elf: Option<static_elf::Elf<'a>>,
     /// The archive had this entry and the table would not vouch for it.
     pub unvouched: bool,
