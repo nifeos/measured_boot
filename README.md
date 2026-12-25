@@ -81,8 +81,10 @@ use measured_boot::{
 
 // The build measures each program, writes the table, and compiles the trust root into the kernel.
 let (progenitor, service) = (b"the boot program", b"a service");
-let text = digest_text(&sha256(service));
-let table = std::format!("service {}\n", std::str::from_utf8(&text).unwrap());
+let entry = |name: &str, bytes: &[u8]| {
+    std::format!("{name} {}\n", std::str::from_utf8(&digest_text(&sha256(bytes))).unwrap())
+};
+let table = entry(PROGENITOR, progenitor) + &entry("service", service);
 let root = [
     Measurement { name: PROGENITOR, digest: sha256(progenitor) },
     Measurement { name: PROGRAM_MEASUREMENTS, digest: sha256(table.as_bytes()) },
