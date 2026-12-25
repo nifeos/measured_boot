@@ -933,9 +933,9 @@ mod tests {
     /// in a compiled-in table alike.
     #[test]
     fn a_repeated_name_is_refused_in_a_manifest_and_in_a_compiled_in_table() {
-        let first = table_for("p", b"first");
-        let second = table_for("p", b"second");
-        let text = std::format!("{first}{second}");
+        let line_0 = table_for("p", b"first");
+        let line_1 = table_for("p", b"second");
+        let text = std::format!("{line_0}{line_1}");
         assert_eq!(
             verify_in_manifest(&text, "p", b"first"),
             Err(VerifyError::Unmeasured)
@@ -944,7 +944,7 @@ mod tests {
             verify_in_manifest(&text, "p", b"second"),
             Err(VerifyError::Unmeasured)
         );
-        let text = std::format!("{first}{first}");
+        let text = std::format!("{line_0}{line_0}");
         assert_eq!(
             verify_in_manifest(&text, "p", b"first"),
             Err(VerifyError::Unmeasured)
