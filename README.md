@@ -15,14 +15,25 @@ parse that tells a loadable program from a damaged one.
 
 ## What it does
 
-- A trust root: [`Measurement`] and the manifest text that [`manifest_entries`] reads. Each entry
-  names a program and the SHA-256 its bytes must hash to.
-- The comparison: [`verify`] hashes bytes and checks them against a compiled-in table,
-  [`verify_digest`] checks a digest the caller already has, and [`verify_in_manifest`] checks bytes
+- A trust root: `Measurement` and the manifest text that `manifest_entries` reads. Each entry names
+  a program and the SHA-256 its bytes must hash to. A manifest line is a name, one space and the
+  digest as `digest_text` writes it: `sha256:` and 64 lowercase hexadecimal digits.
+- The comparison: `verify` hashes bytes and checks them against a compiled-in table,
+  `verify_digest` checks a digest the caller already has, and `verify_in_manifest` checks bytes
   against a table read at boot.
-- The verdict: [`verdict`] combines the comparison with an ELF (Executable and Linkable Format)
+- The verdict: `verdict` combines the comparison with an ELF (Executable and Linkable Format)
   parse, so a loader gets a loadable image, a refusal, or the absence of the entry.
-- The wire form: [`loader_digests`] encodes and parses the two digests a loader passes down.
+- The wire form: `loader_digests` encodes and parses the two digests a loader passes down.
+
+## Using the crate
+
+The crate is not on crates.io. Take it from this repository:
+
+```sh
+cargo add --git https://github.com/nifeos/measured_boot measured_boot
+```
+
+`cargo doc --no-deps --open` in a clone builds the documentation of every item.
 
 ## EXAMPLES
 
@@ -64,12 +75,16 @@ loader words and the three error messages. A test builds a small ELF image by ha
 substituted bytes come back refused, an absent entry does not, and bytes the table vouches for
 that are not an ELF report neither refusal.
 
-Nothing here is machine-checked. No Kani harness, no falsification patch and no fuzz target exist,
-because the crate has no `unsafe`, its parsers are short, and the digest parser belongs to
-`sha256_digest`, which proves it. Read [src/loader_digests.md](src/loader_digests.md) for the
-design of the wire form.
+Nothing here is machine-checked. The proofs badge reports the shared proof workflow, which finds no
+harness here, so the parts of the stranger test about Kani and falsification patches do not apply.
+No Kani harness, no falsification patch and no fuzz target exist, because the crate has no `unsafe`,
+its parsers are short, and the digest parser belongs to `sha256_digest`, which proves it. Read
+[src/loader_digests.md](src/loader_digests.md) for the design of the wire form.
 
 ## Building and testing
+
+The build needs a Rust toolchain, which [rustup](https://rustup.rs) installs, and the tests need a C
+linker; on Ubuntu the package `build-essential` provides one.
 
 ```sh
 cargo test
@@ -82,8 +97,8 @@ cargo build --lib --target x86_64-unknown-none
 ## BUGS
 
 - The crate has no proof harness and no falsification patch. It carries no arithmetic or pointer
-  work for Kani to check, and `sha256_digest` owns the hash and the digest text where the proofs
-  live.
+  work for Kani to check, and `sha256_digest` owns the hash, which rests on published test vectors,
+  and the digest text, which it proves.
 - The crate has no fuzz target. With no `unsafe` and two small parsers, a fuzzer reaches nothing
   the host tests do not, and the strict digest parser is `sha256_digest`'s.
 - Two entry names stand provisional: `PROGENITOR` and `PROGRAM_MEASUREMENTS`. Their bytes are on
@@ -91,12 +106,15 @@ cargo build --lib --target x86_64-unknown-none
 - `Refusal` keeps its name and its tuple variants. Both depart from the shared error convention;
   the naming round owns the decision, and a later change to either breaks a caller that matches the
   variants.
+- A manifest with a damaged line for a name, or two lines for it, is not refused: the first line
+  that parses decides. [#12](https://github.com/nifeos/measured_boot/issues/12) tracks it.
 
 ## Minimum Rust version
 
-Rust 1.88. To check the floor with that toolchain installed:
+Rust 1.88. To check the floor:
 
 ```sh
+rustup toolchain install 1.88
 cargo +1.88 build
 cargo +1.88 test
 ```
