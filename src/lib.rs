@@ -181,8 +181,9 @@ impl core::error::Error for BadLine<'_> {
 /// # Errors
 ///
 /// Each `Err` is a [`BadLine`] naming the text that did not parse, with the cause in its
-/// [`source`](core::error::Error::source). A caller that skips errors still fails closed
-/// ([`VerifyError::Unmeasured`]).
+/// [`source`](core::error::Error::source). A caller that skips errors drops that line: a name with
+/// no other line is then [`VerifyError::Unmeasured`], and a name with another line takes that
+/// line's digest.
 ///
 /// # Examples
 ///

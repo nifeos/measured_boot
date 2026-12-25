@@ -6,9 +6,9 @@ private vulnerability reporting, which this repository has enabled. What you get
 person reading the report, not a triage queue.
 
 Two facts about how this code is written are worth knowing before you read it. Most of it was
-written by AI agents working in parallel, with one human reviewing the design and the
-outcomes. And the host tests check the properties this crate claims, while `sha256_digest` carries
-the proofs of the hash and the digest text; a report that contradicts either is a bug, and both
+written by AI agents working in parallel, with one human reviewing the design and the outcomes. And
+the host tests check the properties this crate claims, while `sha256_digest` proves the digest text
+and tests the hash against published vectors; a report that contradicts either is a bug, and both
 halves are interesting.
 
 ## Supported versions
