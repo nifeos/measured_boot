@@ -68,6 +68,45 @@ let line = std::format!("boot-slot=1 {words} boot-medium=nvme");
 assert_eq!(loader_digests::parse(&line), Ok(digests));
 ```
 
+The kernel side judges two archive entries, the progenitor (the boot program) and the measurement
+table. It hashes each one and compares the hash with the loader's word and then with the trust root
+compiled into the kernel. The table then vouches for every other program:
+
+```rust
+use measured_boot::loader_digests::{self, LoaderDigests};
+use measured_boot::{
+    Measurement, PROGENITOR, PROGRAM_MEASUREMENTS, digest_text, sha256, verify_digest,
+    verify_in_manifest,
+};
+
+// The build measures each program, writes the table, and compiles the trust root into the kernel.
+let (progenitor, service) = (b"the boot program", b"a service");
+let text = digest_text(&sha256(service));
+let table = std::format!("service {}\n", std::str::from_utf8(&text).unwrap());
+let root = [
+    Measurement { name: PROGENITOR, digest: sha256(progenitor) },
+    Measurement { name: PROGRAM_MEASUREMENTS, digest: sha256(table.as_bytes()) },
+];
+
+// The loader copies the two recorded digests onto the command line.
+let recorded = LoaderDigests { progenitor: root[0].digest, base: root[1].digest };
+let mut out = [0u8; loader_digests::MAXIMUM_BYTES];
+let n = loader_digests::encode(&recorded, &mut out);
+let line = core::str::from_utf8(&out[..n]).unwrap();
+
+// The kernel hashes each entry itself, and any difference halts the boot.
+let words = loader_digests::parse(line).unwrap();
+let measured = sha256(progenitor);
+assert_eq!(measured, words.progenitor);
+assert!(verify_digest(&root, PROGENITOR, &measured).is_ok());
+let measured = sha256(table.as_bytes());
+assert_eq!(measured, words.base);
+assert!(verify_digest(&root, PROGRAM_MEASUREMENTS, &measured).is_ok());
+
+// Only now is the table's word on another program worth asking for.
+assert!(verify_in_manifest(&table, "service", service).is_ok());
+```
+
 ## What is proven
 
 The host tests cover the accept and refuse paths of the comparison, the manifest parser, the
