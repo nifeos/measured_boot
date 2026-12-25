@@ -1,23 +1,35 @@
 //! Measured boot: the measurement manifest, the boot verdict and the loader's digest words.
 //!
-//! A build measures the programs it packs into a boot archive and records their digests beside the
-//! archive. A loader carries two of those digests down the command line, and the kernel hashes the
-//! bytes it is about to enter itself and compares the result with the loader's word and with the
-//! trust root compiled into it. [`Measurement`] is one line of the trust root: the name of a
-//! program and the SHA-256 its bytes must hash to. [`verify`], [`verify_digest`] and
-//! [`verify_in_manifest`] answer whether given bytes are the ones the trust root names, and
-//! [`verdict`] adds the ELF (Executable and Linkable Format) parse to produce the single decision
-//! a loader makes before it jumps.
+//! A build measures the programs it packs into a boot archive, a file of named programs the loader
+//! places in memory, and records their digests beside it. Each named program is an archive entry.
+//! The kernel enters one entry as the boot program, called the progenitor, and the table that lists
+//! the SHA-256 of every other entry is the measurement table. A loader carries two digests down the
+//! command line as words (`key=value` tokens): the progenitor's, under the key
+//! [`loader_digests::PROGENITOR_KEY`], and the measurement table's, under the key
+//! [`loader_digests::BASE_KEY`] (the base word). The part of both keys before the period names the
+//! operating system project that owns the crate.
+//!
+//! The kernel hashes the bytes it is about to enter itself and compares the result with the
+//! loader's word and with the trust root compiled into it. [`Measurement`] is one line of the
+//! trust root: the name of a program and the SHA-256 its bytes must hash to. [`verify`],
+//! [`verify_digest`] and [`verify_in_manifest`] answer whether given bytes are the ones the trust
+//! root names, and [`verdict`] adds the ELF (Executable and Linkable Format) parse to produce the
+//! single decision a loader makes before it jumps.
 //!
 //! [`loader_digests`] is the wire form for the two digests a loader passes down the command line,
 //! so the writer and the reader share one grammar.
 //!
 //! The SHA-256 hash and the digest-text codec live in `sha256_digest`, pinned by this crate's
-//! manifest, and this crate re-exports their names so a caller writes one import.
+//! manifest, and this crate re-exports their names so a caller writes one import. The ELF parse
+//! lives in `static_elf`, which this crate depends on but does not re-export; the documentation of
+//! `Verdict::elf` names the dependency a caller needs.
 //!
-//! Name: ratified 2026-08-01 (calef, block 63), replacing `measure`. Refused `measure` (a verb,
-//! and generic enough to name almost anything). "Measured boot" is the standard term for boot-time
-//! hashing, so the new name also buys the recognition a reader arrives with.
+//! A name marked provisional in this documentation may still change; a name marked ratified is
+//! settled.
+//!
+//! Name: ratified 2026-08-01 (UTC). Refused `measure` (a verb, and generic enough to name almost
+//! anything). "Measured boot" is the standard term for boot-time hashing, so the name brings the
+//! recognition a reader arrives with.
 
 #![no_std]
 #![forbid(unsafe_code)]
@@ -142,13 +154,12 @@ pub const PROGRAM_MEASUREMENTS: &str = "program_measurements";
 /// Like [`PROGRAM_MEASUREMENTS`], a string two programs agree on, provisional, and this paragraph
 /// is its record.
 ///
-/// Name: provisional, minted 2026-11-01 (UTC) by
-/// milestone/695-the-kernel-trusts-two-digests-from-the-loader.
+/// Name: provisional.
 pub const PROGENITOR: &str = "progenitor";
 
 /// A manifest line [`manifest_entries`] could not read, and why.
 ///
-/// Name: provisional 2026-10-07 (UTC), lane/digest-label, with [`digest_text`]. Not ratified.
+/// Name: provisional.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 #[non_exhaustive]
 pub struct BadLine<'a> {
@@ -320,37 +331,32 @@ pub fn verdict<'a>(table: &str, name: &str, bytes: Option<&'a [u8]>) -> Verdict<
 }
 
 #[doc = include_str!("loader_digests.md")]
-/// Name: provisional, minted 2026-11-01 (UTC) by
-/// milestone/695-the-kernel-trusts-two-digests-from-the-loader. Considered a crate of its own (one
-/// more name for 80 lines that only reuse this crate's digest text) and `boot_slot` (which holds the
-/// chooser's words but not digests).
+/// Name: provisional. Considered a crate of its own (one more name for 80 lines that only reuse
+/// this crate's digest text) and `boot_slot`, a crate of the owning project that holds the words of
+/// its boot-time chooser but not digests.
 pub mod loader_digests {
     use super::{DIGEST_TEXT_BYTES, Digest, DigestTextError, digest_text, parse_digest};
 
-    /// The progenitor's word's key, `=` included, as ruled 2026-11-01 (UTC).
+    /// The progenitor's word's key, `=` included.
     ///
-    /// Name: provisional, minted 2026-11-01 (UTC) by
-    /// milestone/695-the-kernel-trusts-two-digests-from-the-loader.
+    /// Name: provisional.
     pub const PROGENITOR_KEY: &str = "nife.progenitor="; // wire literal
 
-    /// The table's word's key, `=` included, as ruled 2026-11-01 (UTC).
+    /// The table's word's key, `=` included.
     ///
-    /// Name: provisional, minted 2026-11-01 (UTC) by
-    /// milestone/695-the-kernel-trusts-two-digests-from-the-loader.
+    /// Name: provisional.
     pub const BASE_KEY: &str = "nife.base="; // wire literal
 
     /// The length of both words and the one space between them: what [`encode`] writes, and what a
     /// loader adds to the command line it already writes.
     ///
-    /// Name: provisional, minted 2026-11-01 (UTC) by
-    /// milestone/695-the-kernel-trusts-two-digests-from-the-loader.
+    /// Name: provisional.
     pub const MAXIMUM_BYTES: usize =
         PROGENITOR_KEY.len() + DIGEST_TEXT_BYTES + 1 + BASE_KEY.len() + DIGEST_TEXT_BYTES;
 
     /// The two facts, decoded.
     ///
-    /// Name: provisional, minted 2026-11-01 (UTC) by
-    /// milestone/695-the-kernel-trusts-two-digests-from-the-loader.
+    /// Name: provisional.
     #[derive(Clone, Copy, Debug, PartialEq, Eq)]
     pub struct LoaderDigests {
         /// The SHA-256 of the archive's progenitor entry.
@@ -361,8 +367,7 @@ pub mod loader_digests {
 
     /// Which of the two words a [`Refusal`] is about.
     ///
-    /// Name: provisional, minted 2026-11-01 (UTC) by
-    /// milestone/695-the-kernel-trusts-two-digests-from-the-loader.
+    /// Name: provisional.
     #[derive(Clone, Copy, Debug, PartialEq, Eq)]
     pub enum Word {
         /// The [`PROGENITOR_KEY`] word.
@@ -374,8 +379,7 @@ pub mod loader_digests {
     impl Word {
         /// The word's key without its `=`, for a diagnostic.
         ///
-        /// Name: provisional, minted 2026-11-01 (UTC) by
-        /// milestone/695-the-kernel-trusts-two-digests-from-the-loader.
+        /// Name: provisional.
         #[must_use]
         pub fn key(self) -> &'static str {
             let key = match self {
@@ -389,8 +393,7 @@ pub mod loader_digests {
     /// Why a command line does not carry the two digests. Every one halts the boot: the kernel has
     /// no second source for either fact.
     ///
-    /// Name: provisional, minted 2026-11-01 (UTC) by
-    /// milestone/695-the-kernel-trusts-two-digests-from-the-loader.
+    /// Name: provisional.
     #[derive(Clone, Copy, Debug, PartialEq, Eq)]
     #[non_exhaustive]
     pub enum Refusal {
@@ -430,8 +433,7 @@ pub mod loader_digests {
     /// `out` is shorter**. Zero rather than a panic because the caller may be a loader with no
     /// console left, and a line without the words is a boot the reader refuses by name.
     ///
-    /// Name: provisional, minted 2026-11-01 (UTC) by
-    /// milestone/695-the-kernel-trusts-two-digests-from-the-loader.
+    /// Name: provisional.
     #[must_use]
     pub fn encode(digests: &LoaderDigests, out: &mut [u8]) -> usize {
         if out.len() < MAXIMUM_BYTES {
@@ -460,8 +462,7 @@ pub mod loader_digests {
     /// - [`Refusal::Repeated`] when a key appears more than once.
     /// - [`Refusal::Malformed`] when the value after a key is not a digest's text form.
     ///
-    /// Name: provisional, minted 2026-11-01 (UTC) by
-    /// milestone/695-the-kernel-trusts-two-digests-from-the-loader.
+    /// Name: provisional.
     pub fn parse(cmdline: &str) -> Result<LoaderDigests, Refusal> {
         Ok(LoaderDigests {
             progenitor: one(cmdline, Word::Progenitor)?,
