@@ -55,10 +55,10 @@ pub struct Measurement {
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 #[non_exhaustive]
 pub enum VerifyError {
-    /// The trust root says nothing about a program by this name, so the program cannot be
-    /// vouched for. This is a refusal, not a pass: an empty or stale trust root must fail closed,
-    /// or the whole check evaporates the first time someone builds without the step that fills it
-    /// in.
+    /// The trust root has no single digest for a program by this name: no entry, more than one,
+    /// or, in a manifest, a damaged line. So the program cannot be vouched for. This is a refusal,
+    /// not a pass: an empty or stale trust root must fail closed, or the whole check evaporates the
+    /// first time someone builds without the step that fills it in.
     Unmeasured,
     /// The bytes hashed to something other than what the trust root says they must.
     Mismatch,
@@ -67,7 +67,7 @@ pub enum VerifyError {
 impl core::fmt::Display for VerifyError {
     fn fmt(&self, f: &mut core::fmt::Formatter<'_>) -> core::fmt::Result {
         let message = match self {
-            Self::Unmeasured => "the trust root names no digest for this program",
+            Self::Unmeasured => "the trust root has no single digest for this program",
             Self::Mismatch => "the bytes do not hash to the digest the trust root names",
         };
         f.write_str(message)
@@ -76,9 +76,17 @@ impl core::fmt::Display for VerifyError {
 
 impl core::error::Error for VerifyError {}
 
-/// The digest the trust root demands for `name`, if it names it at all.
+/// The digest the trust root demands for `name`, or `None` when it does not name it exactly once.
+///
+/// A repeated name has no digest, even when both entries agree: two entries for one program mean
+/// that the build wrote the table wrongly, and nothing says which entry is right.
 pub fn expected(root: &[Measurement], name: &str) -> Option<Digest> {
-    root.iter().find(|m| m.name == name).map(|m| m.digest)
+    let mut entries = root.iter().filter(|m| m.name == name);
+    let entry = entries.next()?;
+    if entries.next().is_some() {
+        return None;
+    }
+    Some(entry.digest)
 }
 
 /// Check an already-computed digest against the trust root.
@@ -89,7 +97,7 @@ pub fn expected(root: &[Measurement], name: &str) -> Option<Digest> {
 ///
 /// # Errors
 ///
-/// - [`VerifyError::Unmeasured`] when the trust root names no digest for `name`.
+/// - [`VerifyError::Unmeasured`] when the trust root does not name `name` exactly once.
 /// - [`VerifyError::Mismatch`] when the digest differs from the one the trust root names.
 pub fn verify_digest(root: &[Measurement], name: &str, digest: &Digest) -> Result<(), VerifyError> {
     match expected(root, name) {
@@ -103,7 +111,7 @@ pub fn verify_digest(root: &[Measurement], name: &str, digest: &Digest) -> Resul
 ///
 /// # Errors
 ///
-/// - [`VerifyError::Unmeasured`] when the trust root names no digest for `name`.
+/// - [`VerifyError::Unmeasured`] when the trust root does not name `name` exactly once.
 /// - [`VerifyError::Mismatch`] when the bytes hash to another digest.
 ///
 /// # Examples
@@ -174,16 +182,33 @@ impl core::error::Error for BadLine<'_> {
     }
 }
 
-/// The measurement manifest format, one entry per line: a name, one space, and the digest's text
-/// form ([`digest_text`]); blank lines and `#` comments are skipped. Yields borrowed names and
-/// never allocates.
+/// The lines of a manifest that carry an entry, trimmed: every line but the blank ones and the `#`
+/// comments.
+fn manifest_lines(text: &str) -> impl Iterator<Item = &str> {
+    text.lines()
+        .map(str::trim)
+        .filter(|line| !line.is_empty() && !line.starts_with('#'))
+}
+
+/// The name and the digest that one line of [`manifest_lines`] carries.
+fn manifest_entry(line: &str) -> Result<(&str, Digest), BadLine<'_>> {
+    let bad = |why| BadLine { line, why };
+    let (name, digest) = line.split_once(' ').ok_or(bad(DigestTextError::Missing))?;
+    let digest = parse_digest(digest.trim()).map_err(bad)?;
+    Ok((name, digest))
+}
+
+/// The measurement manifest format, one entry per line: a name, one or more spaces, and the
+/// digest's text form ([`digest_text`]); blank lines and `#` comments are skipped. Yields borrowed
+/// names and never allocates.
 ///
 /// # Errors
 ///
 /// Each `Err` is a [`BadLine`] naming the text that did not parse, with the cause in its
-/// [`source`](core::error::Error::source). A caller that skips errors drops that line: a name with
-/// no other line is then [`VerifyError::Unmeasured`], and a name with another line takes that
-/// line's digest.
+/// [`source`](core::error::Error::source). This iterator judges each line alone, so a name can come
+/// back twice. [`expected_in_manifest`] is the lookup that refuses a name with a damaged line or a
+/// second one, and a caller that skips errors here and compares names itself does not get that
+/// refusal.
 ///
 /// # Examples
 ///
@@ -203,24 +228,42 @@ impl core::error::Error for BadLine<'_> {
 /// assert!(it.next().is_none());
 /// ```
 pub fn manifest_entries(text: &str) -> impl Iterator<Item = Result<(&str, Digest), BadLine<'_>>> {
-    text.lines()
-        .map(str::trim)
-        .filter(|line| !line.is_empty() && !line.starts_with('#'))
-        .map(|line| {
-            let bad = |why| BadLine { line, why };
-            let (name, digest) = line.split_once(' ').ok_or(bad(DigestTextError::Missing))?;
-            let digest = parse_digest(digest.trim()).map_err(bad)?;
-            Ok((name, digest))
-        })
+    manifest_lines(text).map(manifest_entry)
 }
 
-/// The digest a manifest demands for `name`, if it names it at all. The runtime counterpart of
-/// [`expected`]: the same question, asked of text read at boot rather than of a compiled-in table.
+/// The digest a manifest demands for `name`, or `None` when `name` does not have exactly one line
+/// or that line is damaged. The runtime counterpart of [`expected`]: the same question, asked of
+/// text read at boot rather than of a compiled-in table.
+///
+/// The name of a line is its text up to the first white space, whether or not the rest parses. So
+/// a damaged line refuses its name even beside a good line, and two lines refuse it even when they
+/// agree. A line whose name is lost or misspelled counts for the word it starts with and refuses no
+/// other name, because nothing tells it from another program's line. A name with white space in it
+/// has no digest.
+///
+/// # Examples
+///
+/// ```
+/// use measured_boot::{digest_text, expected_in_manifest, sha256};
+///
+/// let digest = sha256(b"the program");
+/// let text = digest_text(&digest);
+/// let good = std::format!("service {}\n", std::str::from_utf8(&text).unwrap());
+/// assert_eq!(expected_in_manifest(&good, "service"), Some(digest));
+///
+/// // A damaged line for the same name, or a second line, leaves the name with no digest.
+/// assert_eq!(expected_in_manifest(&std::format!("service sha256:typo\n{good}"), "service"), None);
+/// assert_eq!(expected_in_manifest(&std::format!("{good}{good}"), "service"), None);
+/// ```
 pub fn expected_in_manifest(text: &str, name: &str) -> Option<Digest> {
-    manifest_entries(text)
-        .flatten()
-        .find(|(n, _)| *n == name)
-        .map(|(_, d)| d)
+    let mut lines =
+        manifest_lines(text).filter(|line| line.split_whitespace().next() == Some(name));
+    let line = lines.next()?;
+    if lines.next().is_some() {
+        return None;
+    }
+    let (entry, digest) = manifest_entry(line).ok()?;
+    (entry == name).then_some(digest)
 }
 
 /// Hash `bytes` and check them against a manifest's entry for `name`.
@@ -230,9 +273,9 @@ pub fn expected_in_manifest(text: &str, name: &str) -> Option<Digest> {
 ///
 /// # Errors
 ///
-/// The verdicts are [`verify`]'s: [`VerifyError::Unmeasured`] when the manifest names no digest
-/// for `name`, so a table that failed to generate vouches for nothing, and [`VerifyError::Mismatch`]
-/// when the bytes hash to another digest.
+/// The verdicts are [`verify`]'s: [`VerifyError::Unmeasured`] when [`expected_in_manifest`] has no
+/// digest for `name`, so a table that failed to generate vouches for nothing, and
+/// [`VerifyError::Mismatch`] when the bytes hash to another digest.
 pub fn verify_in_manifest(text: &str, name: &str, bytes: &[u8]) -> Result<(), VerifyError> {
     match expected_in_manifest(text, name) {
         None => Err(VerifyError::Unmeasured),
@@ -855,6 +898,137 @@ mod tests {
         assert_eq!(expected_in_manifest(&text, "wc"), Some(sha256(b"x")));
     }
 
+    /// A damaged line for a name refuses that name even beside a good line, in either order, and
+    /// refuses no other name.
+    #[test]
+    fn a_damaged_line_refuses_its_name_beside_a_good_line() {
+        let good = table_for("p", b"stale");
+        let other = table_for("q", b"q");
+        let d = digest_text(&sha256(b"stale"));
+        let d = core::str::from_utf8(&d).unwrap();
+        let damaged_lines = [
+            std::string::String::from("p sha256:typo"),
+            std::string::String::from("p"),
+            std::string::String::from("p deadbeef"),
+            std::format!("p\t{d}"),
+            std::format!("p extra {d}"),
+        ];
+        for damaged in &damaged_lines {
+            for text in [
+                std::format!("{damaged}\n{good}{other}"),
+                std::format!("{good}{damaged}\n{other}"),
+            ] {
+                assert_eq!(
+                    verify_in_manifest(&text, "p", b"stale"),
+                    Err(VerifyError::Unmeasured),
+                    "{text:?}"
+                );
+                assert_eq!(expected_in_manifest(&text, "p"), None, "{text:?}");
+                assert_eq!(verify_in_manifest(&text, "q", b"q"), Ok(()), "{text:?}");
+            }
+        }
+    }
+
+    /// A name with two entries has no digest, whether or not the entries agree, in a manifest and
+    /// in a compiled-in table alike.
+    #[test]
+    fn a_repeated_name_is_refused_in_a_manifest_and_in_a_compiled_in_table() {
+        let first = table_for("p", b"first");
+        let second = table_for("p", b"second");
+        let text = std::format!("{first}{second}");
+        assert_eq!(
+            verify_in_manifest(&text, "p", b"first"),
+            Err(VerifyError::Unmeasured)
+        );
+        assert_eq!(
+            verify_in_manifest(&text, "p", b"second"),
+            Err(VerifyError::Unmeasured)
+        );
+        let text = std::format!("{first}{first}");
+        assert_eq!(
+            verify_in_manifest(&text, "p", b"first"),
+            Err(VerifyError::Unmeasured)
+        );
+
+        let elf = tiny_elf();
+        let line = table_for("service", &elf);
+        let table = std::format!("{line}{line}");
+        let v = verdict(&table, "service", Some(&elf));
+        assert!(v.unvouched);
+        assert!(v.elf.is_none());
+
+        let p = Measurement {
+            name: "p",
+            digest: sha256(b"first"),
+        };
+        let p_again = Measurement {
+            name: "p",
+            digest: sha256(b"second"),
+        };
+        let q = Measurement {
+            name: "q",
+            digest: sha256(b"q"),
+        };
+        let root = [p, p_again, q];
+        assert_eq!(expected(&root, "p"), None);
+        assert_eq!(verify(&root, "p", b"first"), Err(VerifyError::Unmeasured));
+        assert_eq!(verify(&root, "p", b"second"), Err(VerifyError::Unmeasured));
+        assert_eq!(verify(&root, "q", b"q"), Ok(()));
+
+        let root = [p, p];
+        assert_eq!(expected(&root, "p"), None);
+        assert_eq!(verify(&root, "p", b"first"), Err(VerifyError::Unmeasured));
+    }
+
+    /// A line that lost its name counts for the word it starts with, and a comment counts for
+    /// nothing.
+    #[test]
+    fn a_line_without_its_name_refuses_no_other_name() {
+        let d = digest_text(&sha256(b"q"));
+        let d = core::str::from_utf8(&d).unwrap();
+        let good = table_for("p", b"p");
+        let text = std::format!("{d}\n{good}");
+        assert_eq!(verify_in_manifest(&text, "p", b"p"), Ok(()));
+        assert_eq!(
+            verify_in_manifest(&text, "q", b"q"),
+            Err(VerifyError::Unmeasured)
+        );
+        assert_eq!(expected_in_manifest(&text, d), None);
+
+        let text = std::format!("#p sha256:typo\n{good}");
+        assert_eq!(verify_in_manifest(&text, "p", b"p"), Ok(()));
+    }
+
+    /// White space ends the name of a line, so a name with white space in it has no digest.
+    #[test]
+    fn white_space_ends_a_name() {
+        let text = table_for("my program", b"p");
+        for name in ["my", "my program"] {
+            assert_eq!(expected_in_manifest(&text, name), None, "{name:?}");
+            assert_eq!(
+                verify_in_manifest(&text, name, b"p"),
+                Err(VerifyError::Unmeasured),
+                "{name:?}"
+            );
+        }
+
+        let tabbed = table_for("p\tx", b"p");
+        for name in ["p", "p\tx"] {
+            assert_eq!(expected_in_manifest(&tabbed, name), None, "{name:?}");
+            assert_eq!(
+                verify_in_manifest(&tabbed, name, b"p"),
+                Err(VerifyError::Unmeasured),
+                "{name:?}"
+            );
+        }
+        let text = std::format!("{tabbed}{}", table_for("p", b"p"));
+        assert_eq!(expected_in_manifest(&text, "p"), None);
+        assert_eq!(
+            verify_in_manifest(&text, "p", b"p"),
+            Err(VerifyError::Unmeasured)
+        );
+    }
+
     /// The two errors the crate returns say what happened in lower case with no closing period,
     /// and the one that wraps a cause returns it from `source` and leaves it out of the message.
     #[test]
@@ -864,7 +1038,7 @@ mod tests {
 
         assert_eq!(
             VerifyError::Unmeasured.to_string(),
-            "the trust root names no digest for this program"
+            "the trust root has no single digest for this program"
         );
         assert_eq!(
             VerifyError::Mismatch.to_string(),
