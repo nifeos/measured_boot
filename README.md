@@ -114,7 +114,8 @@ cargo build --lib --target x86_64-unknown-none
   the naming round owns the decision, and a later change to either breaks a caller that matches the
   variants.
 - `VerifyError::Unmeasured` does not say whether a name is absent, repeated or on a damaged line.
-  A caller that needs the cause reads the lines with `manifest_entries`.
+  A caller that needs the cause reads the lines with `manifest_entries`. That iterator ends a name
+  at the first space only, so a tab inside a name gives an entry there and a refusal in the lookup.
 - A manifest line with a misspelled name reads as a line for another program, so nothing reports
   it. When the intended program has no other line, the lookup refuses it; when it has one good
   line, that line decides.
