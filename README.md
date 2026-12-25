@@ -150,12 +150,16 @@ cargo build --lib --target x86_64-unknown-none
 
 ## Minimum Rust version
 
-Rust 1.88. To check the floor:
+Rust 1.88. To check the floor on the host and the three bare-metal targets:
 
 ```sh
 rustup toolchain install 1.88
+rustup target add --toolchain 1.88 aarch64-unknown-none-softfloat riscv64imac-unknown-none-elf x86_64-unknown-none
 cargo +1.88 build
 cargo +1.88 test
+cargo +1.88 build --lib --target aarch64-unknown-none-softfloat
+cargo +1.88 build --lib --target riscv64imac-unknown-none-elf
+cargo +1.88 build --lib --target x86_64-unknown-none
 ```
 
 ## License
