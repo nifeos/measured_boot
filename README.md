@@ -16,11 +16,13 @@ parse that tells a loadable program from a damaged one.
 ## What it does
 
 - A trust root: `Measurement` and the manifest text that `manifest_entries` reads. Each entry names
-  a program and the SHA-256 its bytes must hash to. A manifest line is a name, one space and the
-  digest as `digest_text` writes it: `sha256:` and 64 lowercase hexadecimal digits.
+  a program and the SHA-256 its bytes must hash to. A manifest line is a name, one or more spaces,
+  and the digest as `digest_text` writes it: `sha256:` and 64 lowercase hexadecimal digits. The
+  build that packs the archive writes the manifest; this crate only reads it.
 - The comparison: `verify` hashes bytes and checks them against a compiled-in table,
   `verify_digest` checks a digest the caller already has, and `verify_in_manifest` checks bytes
-  against a table read at boot.
+  against a table read at boot. Each refuses a program that the table names more than once, and
+  `verify_in_manifest` also refuses one with a damaged line.
 - The verdict: `verdict` combines the comparison with an ELF (Executable and Linkable Format)
   parse, so a loader gets a loadable image, a refusal, or the absence of the entry.
 - The wire form: `loader_digests` encodes and parses the two digests a loader passes down.
@@ -38,7 +40,7 @@ cargo add --git https://github.com/nifeos/measured_boot measured_boot
 ## EXAMPLES
 
 ```rust
-use measured_boot::{Measurement, digest_text, manifest_entries, sha256, verify};
+use measured_boot::{Measurement, digest_text, manifest_entries, sha256, verify, verify_in_manifest};
 
 // A trust root is a list of names and the digests their bytes must hash to.
 let root = [Measurement { name: "progenitor", digest: sha256(b"the program") }];
@@ -51,6 +53,11 @@ let text = std::format!("# a comment\nprogenitor {}\n", std::str::from_utf8(&dig
 let mut entries = manifest_entries(&text);
 assert_eq!(entries.next().unwrap().unwrap().0, "progenitor");
 assert!(entries.next().is_none());
+
+// A name gets a digest only from exactly one good line, so a second line for it is a refusal.
+assert!(verify_in_manifest(&text, "progenitor", b"the program").is_ok());
+let twice = std::format!("{text}{text}");
+assert!(verify_in_manifest(&twice, "progenitor", b"the program").is_err());
 ```
 
 ```rust
@@ -106,8 +113,11 @@ cargo build --lib --target x86_64-unknown-none
 - `Refusal` keeps its name and its tuple variants. Both depart from the shared error convention;
   the naming round owns the decision, and a later change to either breaks a caller that matches the
   variants.
-- A manifest with a damaged line for a name, or two lines for it, is not refused: the first line
-  that parses decides. [#12](https://github.com/nifeos/measured_boot/issues/12) tracks it.
+- `VerifyError::Unmeasured` does not say whether a name is absent, repeated or on a damaged line.
+  A caller that needs the cause reads the lines with `manifest_entries`.
+- A manifest line with a misspelled name reads as a line for another program, so nothing reports
+  it. When the intended program has no other line, the lookup refuses it; when it has one good
+  line, that line decides.
 
 ## Minimum Rust version
 
