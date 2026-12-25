@@ -28,3 +28,20 @@ neither requires nor forbids it.
   there holds the pull request like the rest. Its license, `(MIT OR Apache-2.0) AND` the
   National Center for Supercomputing Applications (NCSA) license, needs no `deny.toml` exception
   while `fuzz/` is a workspace of its own, because the supply-chain job reads the crate's manifest only.
+
+## Checks before a pull request
+
+The shared workflows run these host commands on a change; each must exit 0:
+
+```sh
+cargo fmt --all -- --check
+cargo clippy --all-targets -- -D warnings
+cargo test
+RUSTDOCFLAGS="-D rustdoc::broken_intra_doc_links -D rustdoc::invalid_html_tags" cargo doc --no-deps
+```
+
+The same workflows also check spelling, links, prose, names and the manifest; the job's log says
+what to fix.
+
+The three bare-metal builds and the minimum Rust version check are the commands in the README's
+"Building and testing" and "Minimum Rust version" sections.
