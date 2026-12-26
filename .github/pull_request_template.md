@@ -2,9 +2,9 @@
 
 ## Blocked on
 
-<!-- Blocked on: -->
+Blocked on:
 
-While the pull request is a draft, the body needs a line that begins `Blocked on:` and names what has not happened yet, or reads `Blocked on: nothing` when nothing blocks it. The line must begin its own line, not trail a sentence; the check reads HTML comments too, so the line may stay hidden in the comment above.
+While the pull request is a draft, the body needs a visible line that begins `Blocked on:` and names what has not happened yet, or reads `Blocked on: nothing` when nothing blocks it. The line must begin its own line, not trail a sentence, and it must not sit inside an HTML comment.
 
 ## What changed, and why
 
