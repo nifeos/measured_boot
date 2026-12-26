@@ -34,7 +34,7 @@ doc_markdown = "warn"
 # answers whether a program may run, and the honest answer for a vouched program is the parsed
 # image rather than its bytes. `static_elf` has no dependencies of its own, compiles for the host,
 # and is already in every build that links this crate.
-static_elf = "0.1.0"
+static_elf = { version = "0.1.1-pre.1", git = "https://github.com/partsfoundry/static_elf", tag = "v0.1.1-pre.1" }
 # The hash and the digest-text codec live in `sha256_digest`; this crate carries the measurement
 # manifest and the boot-verdict decision and re-exports the moved names for its callers.
 sha256_digest = { version = "0.1.0", git = "https://github.com/partsfoundry/sha256_digest", rev = "95efbda68290138951840835a3cc15c2398d3d4b" }
