@@ -1,12 +1,15 @@
 name: architect label
 on:
   pull_request:
-    types: [opened, reopened, synchronize]
-# actions: write reruns the hold runs after the labeler removes a needs-architect no rule supports.
+    # `edited` is the event of a changed base branch: the rules compare a pull request with the base
+    # it has now. An edit of the title or the body changes neither, so the job is skipped then.
+    types: [opened, reopened, synchronize, edited]
+# actions: write reruns the newest hold run after the labeler removes a needs-architect no rule supports.
 permissions:
   contents: read
   pull-requests: write
   actions: write
 jobs:
   label:
+    if: github.event.action != 'edited' || github.event.changes.base
     uses: partsfoundry/crate-workflows/.github/workflows/label.yml@e801b945beb4f2b1621cc645e3443c247c3ba3f4 # v37
