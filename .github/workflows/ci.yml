@@ -32,3 +32,7 @@ jobs:
       # Features that cannot be combined, space-separated, left out of the all-features clippy pass.
       # Empty lints with every feature, the strict default; list a feature only with the reason beside it.
       exclude-features: ''
+      # The crate supports only 64-bit targets: its bare-metal targets are 64-bit, and its ELF
+      # parser, static_elf, defines Elf::parse and NATIVE_MACHINE for aarch64, riscv64 and x86_64
+      # alone, so the crate and its tests do not build on i686-unknown-linux-musl.
+      test-32-bit: false

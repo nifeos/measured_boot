@@ -144,6 +144,9 @@ cargo build --lib --target x86_64-unknown-none
 
 ## BUGS
 
+- The crate supports only 64-bit targets. `verdict` calls `static_elf::Elf::parse`, which
+  `static_elf` defines for `aarch64`, `riscv64` and `x86_64` alone, so a build for any other
+  architecture fails to compile.
 - The crate has no proof harness and no falsification patch. It carries no arithmetic or pointer
   work for Kani to check, and `sha256_digest` owns the hash, which rests on published test vectors,
   and the digest text, which it proves.

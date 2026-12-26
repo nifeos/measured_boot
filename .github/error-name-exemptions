@@ -1,0 +1,4 @@
+# Public error names that `check / standalone` keeps, one `<path> <name> <reason>` line each. An
+# entry whose name the check no longer refuses fails as stale.
+src/lib.rs BadLine provisional; the names round decides it, and a rename breaks each caller
+src/lib.rs Refusal provisional; the names round decides it, and a rename breaks each caller
