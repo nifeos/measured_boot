@@ -7,9 +7,8 @@ permissions:
   contents: read
 jobs:
   weekly:
-    # issues: write lets the compared-crates job open, update and close the issue that lists the
-    # crates the README compares with that have released since; without it the run still runs and
-    # the filing ends in a warning.
+    # issues: write lets the weekly-issue and compared-crates jobs open, update and close this
+    # crate's issues; without it the run still runs and the filing ends in a warning.
     permissions:
       contents: read
       issues: write
