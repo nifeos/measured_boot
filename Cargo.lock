@@ -12,8 +12,8 @@ dependencies = [
 
 [[package]]
 name = "sha256_digest"
-version = "0.1.0"
-source = "git+https://github.com/partsfoundry/sha256_digest?rev=95efbda68290138951840835a3cc15c2398d3d4b#95efbda68290138951840835a3cc15c2398d3d4b"
+version = "0.1.0-pre.1"
+source = "git+https://github.com/partsfoundry/sha256_digest?tag=v0.1.0-pre.1#bde4a89efeea643bfad8c3d51f5bb2500867a49a"
 
 [[package]]
 name = "static_elf"
