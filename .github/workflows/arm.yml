@@ -13,7 +13,7 @@ jobs:
     concurrency:
       group: arm-${{ github.event.pull_request.number }}
       cancel-in-progress: false
-    uses: partsfoundry/crate-workflows/.github/workflows/arm.yml@e801b945beb4f2b1621cc645e3443c247c3ba3f4 # v37
+    uses: partsfoundry/crate-workflows/.github/workflows/arm.yml@01f2f87a74da1803935d72cf4034a127aa79a900 # v40
     with:
       # The paths our own apps may change here: the changelog and the caller workflows, whose pins
       # the helper checks name our own commits.
