@@ -629,6 +629,11 @@ pub mod loader_digests {
             );
             assert_eq!(
                 parse(&format!("{progenitor} {BASE_KEY}sha256:abc")),
+                Err(Refusal::Malformed(Word::Base, DigestTextError::WrongLength))
+            );
+            let not_hex = "g".repeat(64);
+            assert_eq!(
+                parse(&format!("{progenitor} {BASE_KEY}sha256:{not_hex}")),
                 Err(Refusal::Malformed(Word::Base, DigestTextError::NotHex))
             );
         }
